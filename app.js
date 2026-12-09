@@ -39,7 +39,7 @@ const getName = () => TG_NAME || tl('you_name');
 const KEY = 'wrgp_state_' + USER_ID;
 
 /* ---------- Durum (localStorage) ---------- */
-const def = { upd: 0, wrgp: 100, lives: MAX_LIVES, lastRegen: Date.now(), streak: 0, lastClaim: 0, best: { m3: 0, vf: 0 }, invited: 0, refDone: false, refPaid: [] };
+const def = { upd: 0, wrgp: 100, lives: MAX_LIVES, lastRegen: Date.now(), streak: 0, lastClaim: 0, best: { vf: 0 }, invited: 0, refDone: false, refPaid: [] };
 let S;
 const freshDevice = !localStorage.getItem(KEY);   // bu cihazda daha önce kayıt yok
 try { S = Object.assign({}, def, JSON.parse(localStorage.getItem(KEY) || '{}')); S.best = Object.assign({}, def.best, S.best); } catch (_) { S = Object.assign({}, def); }
@@ -71,7 +71,7 @@ function mergeRemote(row) {
   const remoteNewer = (Number(rs.upd) || 0) > (Number(L.upd) || 0);
   const base = remoteNewer ? R : L;                                 // can/zamanlayıcı: daha yeni kayıttan
   const M = Object.assign({}, def, base);
-  M.best = { m3: Math.max(L.best.m3 || 0, R.best.m3 || 0), vf: Math.max(L.best.vf || 0, R.best.vf || 0) };
+  M.best = Object.assign({}, R.best, L.best, { vf: Math.max(L.best.vf || 0, R.best.vf || 0) });   // yalnızca Volfied rekoru
   M.wrgp = clampW(Math.max(L.wrgp, R.wrgp, Number(row.wrgp) || 0));
   const lc = Number(L.lastClaim) || 0, rc = Number(R.lastClaim) || 0;   // günlük seri: en son alınan ödüle bak
   const seriesSrc = rc > lc ? R : (lc > rc ? L : (R.streak > L.streak ? R : L));
@@ -146,7 +146,6 @@ function render() {
   setT('#bal', fmt(S.wrgp));
   setT('#lives', S.lives);
   setT('#livesMax', MAX_LIVES);
-  setT('#bestM3', S.best.m3);
   setT('#bestVF', S.best.vf);
   setT('#invCount', S.invited);
   const out = S.lives <= 0;
@@ -282,7 +281,7 @@ async function renderBoard() {
   el.innerHTML = '<p class="muted">' + tl('board_loading') + '</p>';
   try {
     await syncScore();
-    const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?select=tg_id,name,wrgp&order=wrgp.desc&limit=100`, { headers: SB_HEAD });
+    const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?select=tg_id,name,wrgp&order=wrgp.desc&limit=20`, { headers: SB_HEAD });
     if (!r.ok) throw new Error('http ' + r.status);
     const rows = await r.json();
     let myRank = 0;
@@ -296,9 +295,10 @@ async function renderBoard() {
     }
     if (seq !== boardSeq) return;
     const medal = ['🥇', '🥈', '🥉'];
-    const row = (rk, name, sc, me) => `<div class="lb ${me ? 'me' : ''}"><span class="rk">${rk}</span><span class="nm">${esc(maskName(name))}${me ? ' ' + tl('you') : ''}</span><span class="sc">${fmt(sc)}</span></div>`;
-    let html = rows.length ? rows.map((p, i) => row(medal[i] || (i + 1), p.name || '—', p.wrgp, String(p.tg_id) === String(USER_ID))).join('') : '<p class="muted">' + tl('board_empty') + '</p>';
-    if (myRank) html += '<div class="muted" style="text-align:center">…</div>' + row(myRank, getName(), S.wrgp, true);
+    /* Sıralamada yalnızca ilk 20 oyuncu ve isimleri görünür; puanlar gizlidir. */
+    const row = (rk, name, me) => `<div class="lb ${me ? 'me' : ''}"><span class="rk">${rk}</span><span class="nm">${esc(maskName(name))}${me ? ' ' + tl('you') : ''}</span></div>`;
+    let html = rows.length ? rows.map((p, i) => row(medal[i] || (i + 1), p.name || '—', String(p.tg_id) === String(USER_ID))).join('') : '<p class="muted">' + tl('board_empty') + '</p>';
+    if (myRank) html += '<div class="muted" style="text-align:center">…</div>' + row(myRank, getName(), true);
     el.innerHTML = html + '<p class="muted" style="margin-top:10px">' + tl('board_note') + '</p>';
   } catch (_) {
     if (seq === boardSeq) el.innerHTML = '<p class="muted">' + tl('board_error') + '</p>';
@@ -424,20 +424,31 @@ function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0;
 async function watchAd(onDone, onFail) {
   if (adBusy) { if (onFail) onFail(); return; }
   adBusy = true; adShowing = true; relock();
-  let ok = false, tried = 0;
+  let ok = false;
   const list = shuffle(AD_NETWORKS.filter(n => n.ok()));          // yalnızca hazır olan ağlar
+  const errors = [];
   for (const n of list) {
-    tried++;
     try { await n.show(); ok = true; break; }
-    catch (err) { console.error(n.name + ' hata:', err); }          // olmadıysa sıradaki ağa geç
+    catch (err) { errors.push(err); console.error(n.name + ' hata:', err); }   // olmadıysa sıradaki ağa geç
   }
   adBusy = false; adShowing = false; relock();                     // reklamdan dönüş: kilit ve sayfa konumu tazelenir
-  if (ok) onDone(); else { toast(tl(tried ? 'ad_fail' : 'ad_none')); if (onFail) onFail(); }
+  if (ok) { if (onDone) onDone(); }
+  else {
+    // Hiç reklam denenemediyse "reklam yok"; denendi ama tamamlanmadıysa "tamamlanmadı"
+    const noFill = errors.length > 0 && errors.every(e => /nofill|not-ready|sdk-missing|bad-controller/.test(String(e && e.message)));
+    toast(tl(noFill ? 'ad_none' : 'ad_fail'));
+    if (onFail) onFail();
+  }
 }
 /* Buton: can 5'ten azsa aktif → +1 can */
+let adBtnBusy = false;
 $('#adBtn').onclick = () => {
-  if (S.lives >= MAX_LIVES) return;
-  watchAd(() => { S.lives = Math.min(MAX_LIVES, S.lives + 1); save(); render(); toast(tl('got_life')); });
+  if (S.lives >= MAX_LIVES || adBtnBusy) return;
+  $('#adBtn').disabled = true;
+  watchAd(() => {
+    S.lives = Math.min(MAX_LIVES, S.lives + 1); save(); render(); toast(tl('got_life'));
+  }, () => { adBtnBusy = false; render(); });
+  adBtnBusy = true;                                              // çift tıklama ikinci reklam başlatamaz
 };
 
 /* ---------- Telegram dikey kaydırma kilidi (oyun sırasında aşağı kaydırarak kapanmayı engeller) ---------- */
@@ -486,7 +497,7 @@ const ui = {
       const b = $('#contGo'); if (!b) return;
       b.disabled = busy;
       b.textContent = busy ? tl('cont_loading') : (left !== null ? tl('cont_btn', { s: left }) : tl('cont_btn0'));
-      $('#contAd').textContent = need > 1 ? tl('cont_ad', { a: Math.min(seen + 1, need), n: need }) : '';
+      $('#contAd').textContent = need > 1 ? tl('cont_ad', { a: Math.min(seen + 1, need), n: need }) : '';   // need her zaman 1 (CONT_NEED)
       $('#contBar').style.width = (left !== null ? left / 15 * 100 : 100) + '%';
       $('#contNote').textContent = msg || '';
     };
@@ -527,7 +538,7 @@ const ui = {
   end: r => {
     unlockSwipes();   // oyun bitti: normal kaydırma geri açılır
     const rw = Math.max(0, Math.floor(Number(r.reward) || 0));
-    if (!r.credited && rw > 0) S.wrgp = clampW(S.wrgp + rw);   // ödül daha önce yazılmadıysa (Match-3) şimdi yaz
+    if (!r.credited && rw > 0) S.wrgp = clampW(S.wrgp + rw);   // ödül daha önce yazılmadıysa şimdi yaz
     if (r.score > S.best[r.kind]) S.best[r.kind] = r.score;
     save(); render();
     const note = r.credited ? `<p class="muted">${tl('reward_added')}</p>` : '';
@@ -543,6 +554,7 @@ function fitCanvas() {
   cv.style.width = Math.floor(w) + 'px'; cv.style.height = Math.floor(h) + 'px';
 }
 window.startGame = function (kind) {
+  kind = 'vf';                                            // tek oyun: Volfied
   regen();
   if (S.lives <= 0) { toast(tl('no_lives')); return; }
   quitGame(true);
@@ -550,11 +562,11 @@ window.startGame = function (kind) {
   $('#game').classList.remove('hidden');
   try { if (tg && tg.expand) tg.expand(); } catch (_) {}
   lockSwipes();   // oyun başladı: aşağı kaydırarak kapatma/küçültme kapalı
-  $('#gTitle').textContent = kind === 'm3' ? '💎 Match-3' : '📐 Volfied';
+  $('#gTitle').textContent = '📐 Volfied';
   const cv = $('#cv');
   // yeni canvas (eski olay dinleyicileri temizlensin)
   const nc = cv.cloneNode(false); cv.parentNode.replaceChild(nc, cv);
-  cur = (kind === 'm3' ? Match3 : Volfied).start(nc, ui);
+  cur = Volfied.start(nc, ui);
   fitCanvas();
 };
 window.quitGame = function (silent) {
