@@ -39,7 +39,7 @@ const getName = () => TG_NAME || tl('you_name');
 const KEY = 'wrgp_state_' + USER_ID;
 
 /* ---------- Durum (localStorage) ---------- */
-const def = { upd: 0, wrgp: 100, lives: MAX_LIVES, lastRegen: Date.now(), streak: 0, lastClaim: 0, best: { vf: 0 }, invited: 0, refDone: false, refPaid: [] };
+const def = { upd: 0, wrgp: 100, lives: MAX_LIVES, lastRegen: Date.now(), streak: 0, lastClaim: 0, best: { m3: 0, vf: 0 }, invited: 0, refDone: false, refPaid: [] };
 let S;
 const freshDevice = !localStorage.getItem(KEY);   // bu cihazda daha önce kayıt yok
 try { S = Object.assign({}, def, JSON.parse(localStorage.getItem(KEY) || '{}')); S.best = Object.assign({}, def.best, S.best); } catch (_) { S = Object.assign({}, def); }
@@ -71,7 +71,7 @@ function mergeRemote(row) {
   const remoteNewer = (Number(rs.upd) || 0) > (Number(L.upd) || 0);
   const base = remoteNewer ? R : L;                                 // can/zamanlayıcı: daha yeni kayıttan
   const M = Object.assign({}, def, base);
-  M.best = Object.assign({}, R.best, L.best, { vf: Math.max(L.best.vf || 0, R.best.vf || 0) });   // yalnızca Volfied rekoru
+  M.best = { m3: Math.max(L.best.m3 || 0, R.best.m3 || 0), vf: Math.max(L.best.vf || 0, R.best.vf || 0) };   // iki oyunun rekoru birleşir   // yalnızca Volfied rekoru
   M.wrgp = clampW(Math.max(L.wrgp, R.wrgp, Number(row.wrgp) || 0));
   const lc = Number(L.lastClaim) || 0, rc = Number(R.lastClaim) || 0;   // günlük seri: en son alınan ödüle bak
   const seriesSrc = rc > lc ? R : (lc > rc ? L : (R.streak > L.streak ? R : L));
@@ -147,6 +147,7 @@ function render() {
   setT('#lives', S.lives);
   setT('#livesMax', MAX_LIVES);
   setT('#bestVF', S.best.vf);
+  setT('#bestM3', S.best.m3);
   setT('#invCount', S.invited);
   const out = S.lives <= 0;
   document.querySelectorAll('[data-play]').forEach(b => b.disabled = out);
@@ -554,7 +555,7 @@ function fitCanvas() {
   cv.style.width = Math.floor(w) + 'px'; cv.style.height = Math.floor(h) + 'px';
 }
 window.startGame = function (kind) {
-  kind = 'vf';                                            // tek oyun: Volfied
+  if (kind !== 'm3' && kind !== 'vf') kind = 'vf';         // iki oyun: Match-3 ve Volfied
   regen();
   if (S.lives <= 0) { toast(tl('no_lives')); return; }
   quitGame(true);
@@ -562,11 +563,11 @@ window.startGame = function (kind) {
   $('#game').classList.remove('hidden');
   try { if (tg && tg.expand) tg.expand(); } catch (_) {}
   lockSwipes();   // oyun başladı: aşağı kaydırarak kapatma/küçültme kapalı
-  $('#gTitle').textContent = '📐 Volfied';
+  $('#gTitle').textContent = kind === 'm3' ? '💎 Match-3' : '📐 Volfied';
   const cv = $('#cv');
   // yeni canvas (eski olay dinleyicileri temizlensin)
   const nc = cv.cloneNode(false); cv.parentNode.replaceChild(nc, cv);
-  cur = Volfied.start(nc, ui);
+  cur = (kind === 'm3' ? Match3 : Volfied).start(nc, ui);
   fitCanvas();
 };
 window.quitGame = function (silent) {
