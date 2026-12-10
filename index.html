@@ -19,22 +19,14 @@
   <header class="top">
     <div class="pill gold">🪙 <b id="bal">0</b> WRGP</div>
     <div class="pill green">❤️ <b id="lives">5</b>/<b id="livesMax">5</b></div>
+    <button class="sndbtn" id="sndBtn" type="button" aria-label="Sound">🔊</button>
     <img class="avatar" id="avatar" src="logo.png" alt="WatchRec">
   </header>
 
   <main>
     <div class="langbar"><span data-i18n="lang_title"></span><select id="langSel" aria-label="Language"></select></div>
-    <!-- SEKME 1: OYUNLAR -->
+    <!-- SEKME 1: OYUNLAR (Volfied 1. sırada, Match-3 2. sırada) -->
     <section id="tab-games" class="tab active">
-      <div class="gcard">
-        <div class="cover c1"><span>💎</span><span>🍬</span><span>🔮</span></div>
-        <div class="gbody">
-          <h3 data-i18n="m3_title"></h3>
-          <p data-i18n="m3_desc"></p>
-          <div class="meta" data-i18n-html="m3_meta"></div>
-          <button class="btn primary" data-play="m3" data-i18n="play"></button>
-        </div>
-      </div>
       <div class="gcard">
         <div class="cover c2"><span>👾</span><span>📐</span><span>⚡</span></div>
         <div class="gbody">
@@ -44,7 +36,17 @@
           <button class="btn primary" data-play="vf" data-i18n="play"></button>
         </div>
       </div>
+      <div class="gcard">
+        <div class="cover c1"><span>💎</span><span>🍬</span><span>🔮</span></div>
+        <div class="gbody">
+          <h3 data-i18n="m3_title"></h3>
+          <p data-i18n="m3_desc"></p>
+          <div class="meta" data-i18n-html="m3_meta"></div>
+          <button class="btn primary" data-play="m3" data-i18n="play"></button>
+        </div>
+      </div>
       <div class="card" id="adBox">
+        <a class="sitelink" href="https://www.wrectoken.com" target="_blank" rel="noopener noreferrer">www.wrectoken.com</a>
         <p id="lifeTimer" class="muted"></p>
         <button class="btn gold" id="adBtn" data-i18n="ad_life"></button>
       </div>
@@ -81,6 +83,7 @@
       <div class="card">
         <h2 data-i18n="board_title"></h2>
         <div id="boardList"></div>
+        <div id="ptBox">PT:(<b id="ptNum">0</b>)</div>
       </div>
     </section>
   </main>
@@ -107,6 +110,7 @@
   <div id="toast"></div>
 </div>
 
+<script src="sfx.js"></script>
 <script src="i18n.js"></script>
 <script src="match3.js"></script>
 <script src="volfied.js"></script>

@@ -12,10 +12,10 @@ const Match3 = (() => {
     { light: '#b8ffce', base: '#16d96a', dark: '#045c2e' },   // 3 ucgen - yesil
     { light: '#b8e4ff', base: '#1a8bff', dark: '#043a7a' },   // 4 elmas - mavi
     { light: '#e6c6ff', base: '#a437ff', dark: '#3d0a75' },   // 5 altigen - mor
-    { light: '#ffb9c4', base: '#e11d3c', dark: '#5e0012' }    // 6 kare - kirmizi
+    { light: '#cdf2ff', base: '#00c8ff', dark: '#00375f' }    // 6 elmas (parlak kesim) - mavi isik
   ];
 
-  /* 0 yildiz, 1 kalp, 2 ucgen, 3 elmas (baklava), 4 altigen, 5 kare */
+  /* 0 yildiz, 1 kalp, 2 ucgen, 3 elmas (baklava/rhombus), 4 altigen, 5 elmas (parlak kesim) */
   function poly(t, r) {
     const P = [];
     if (t === 0) {
@@ -36,7 +36,9 @@ const Match3 = (() => {
     } else if (t === 4) {
       for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; P.push([Math.cos(a) * r, Math.sin(a) * r]); }
     } else {
-      [[-.82, -.82], [.82, -.82], [.82, .82], [-.82, .82]].forEach(p => P.push([p[0] * r, p[1] * r]));
+      /* 6. tas: parlak (brilliant) kesim elmas - rhombus/baklavadan farkli silüet:
+         ust tabla + tac + alt sivri uc. Kare sekil kaldirildi. */
+      [[-.58, -.66], [.58, -.66], [.95, -.20], [0, 1.12], [-.95, -.20]].forEach(p => P.push([p[0] * r, p[1] * r]));
     }
     return P;
   }
@@ -45,6 +47,9 @@ const Match3 = (() => {
     g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   }
+
+  /* ses: sfx.js yuklenmemisse sessizce gecer */
+  function sfx(n, a) { try { if (typeof SFX !== 'undefined') SFX.play(n, a); } catch (_) {} }
 
   function start(cv, ui) {
     const DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -100,6 +105,13 @@ const Match3 = (() => {
 
       /* 6) koyu dis hat */
       path(P); g.lineWidth = 2.2; g.strokeStyle = 'rgba(0,0,0,.5)'; g.stroke();
+
+      /* 6b) neon dis kenar (teknolojik parlaklik) */
+      g.save();
+      path(P); g.shadowColor = G.base; g.shadowBlur = 7 * DPR;
+      g.lineWidth = 2.4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke();
+      g.restore();
+      path(P); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
 
       /* 7) ust-sol cam kenar isigi (sadece ust yay) */
       g.save(); path(P); g.clip();
@@ -184,6 +196,7 @@ const Match3 = (() => {
     }
     async function reshuffle() {
       floats.push({ x: W / 2, y: W / 2, txt: tl('shuffling'), life: 1.6, size: 26 });
+      sfx('m3_shuffle');
       let ok = false;
       while (!ok) {
         const ts = grid.flat().map(g => g.t);
@@ -215,6 +228,7 @@ const Match3 = (() => {
         floats.push({ x: mx, y: my, txt: '+' + pts + (combo > 1 ? '  ' + tl('combo', { n: combo }) : ''), life: 1, size: Math.min(36, 22 + combo * 3) });
         shake = Math.min(14, shake + 2 + combo * 2);
         haptic('light'); hud();
+        sfx('m3_match', m.size); if (combo > 1) sfx('m3_combo', combo);
         await sleep(260); if (!alive) return;
         m.forEach(g => { grid[g.r][g.c] = null; });
         let maxCells = 1;
@@ -237,11 +251,11 @@ const Match3 = (() => {
       await sleep(190); if (!alive) return;
       if (matches().size === 0) {
         tSwap(r1, c1, r2, c2); sync();
-        haptic('error');
+        haptic('error'); sfx('m3_bad');
         await sleep(190); if (!alive) return;
         busy = false; lastAct = performance.now(); return;
       }
-      moves--; hud();
+      moves--; hud(); sfx('m3_swap');
       await resolve(); if (!alive) return;
       if (moves <= 0) return finish('moves');
       if (!timeUp && !findMove()) await reshuffle();
@@ -252,6 +266,7 @@ const Match3 = (() => {
       if (!alive || over) return;
       over = true; busy = true; sel = null; hint = null;
       const reward = Math.min(MAX_REWARD, Math.floor(score / PTS_PER_WRGP));
+      sfx(reward > 0 ? 'm3_win' : 'm3_over');
       const used = MOVES - moves;
       ui.end({
         kind: 'm3', score, reward, win: reward > 0,
@@ -264,15 +279,15 @@ const Match3 = (() => {
     /* ---- Zaman ---- */
     function tick(dt, now) {
       if (over) return;
-      if (intro > 0) { intro = Math.max(0, intro - dt); if (intro === 0) lastAct = now; return; }
+      if (intro > 0) { const was = intro; intro = Math.max(0, intro - dt); if (intro === 0) { lastAct = now; sfx('m3_go'); } return; }
       if (!modalEl.classList.contains('hidden')) return;          // çıkış onayı açıkken süre durur
       if (timeLeft > 0) {
         timeLeft = Math.max(0, timeLeft - dt);
         const sec = Math.ceil(timeLeft / 1000);
-        if (sec !== lastSec) { lastSec = sec; if (sec <= 5 && sec > 0) haptic('medium'); }
+        if (sec !== lastSec) { lastSec = sec; if (sec <= 5 && sec > 0) { haptic('medium'); sfx('m3_tick'); } }
       }
       if (timeLeft <= 0 && !timeUp) { timeUp = true; floats.push({ x: W / 2, y: W / 2, txt: tl('time_up_big'), life: 1.6, size: 34 }); }
-      if (timeUp && !busy) { finish('time'); return; }
+      if (timeUp && !busy) { sfx('m3_timeup'); finish('time'); return; }
       if (!busy && !hint && now - lastAct > 5000) hint = findMove();
     }
 
@@ -395,7 +410,7 @@ const Match3 = (() => {
       if (locked()) return;
       const [r, c] = cell(e);
       if (r < 0 || c < 0 || r >= N || c >= N) return;
-      hint = null; lastAct = performance.now();
+      hint = null; lastAct = performance.now(); sfx('m3_tap');
       if (sel && Math.abs(sel.r - r) + Math.abs(sel.c - c) === 1) { const s = sel; sel = null; drag = null; trySwap(s.r, s.c, r, c); return; }
       sel = { r, c }; drag = { x: e.clientX, y: e.clientY, r, c };
       try { cv.setPointerCapture(e.pointerId); } catch (_) {}

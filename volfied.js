@@ -213,6 +213,7 @@ const Volfied = (() => {
     const ctx = cv.getContext('2d');
     const modalEl = document.getElementById('modal');
     const hp = t => { try { haptic(t); } catch (_) {} };
+    const sfx = (n, a) => { try { if (typeof SFX !== 'undefined') SFX.play(n, a); } catch (_) {} };
     const g = new Uint8Array(GW * GH), fresh = new Uint8Array(GW * GH), comp = new Int16Array(GW * GH);
     const total = (GW - 2) * (GH - 2);
     const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
@@ -283,7 +284,7 @@ const Volfied = (() => {
     function setDir(dx, dy) {
       const d = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
       if (trail.length && dir && d[0] === -dir[0] && d[1] === -dir[1]) return;
-      dir = d;
+      dir = d; sfx('vf_move');
     }
     function movePlayer() {
       if (!dir) return;
@@ -298,6 +299,7 @@ const Volfied = (() => {
       }
       if (!trail.length) tstart = [player.x, player.y];
       g[ny * GW + nx] = 2; trail.push(ny * GW + nx);
+      if (trail.length % 3 === 0) sfx('vf_draw');
       player.x = nx; player.y = ny;
     }
 
@@ -306,6 +308,7 @@ const Volfied = (() => {
        diğer TÜM küçük parçalar (içinde yaratık/canavar olsa da olmasa da) doldurulur:
        alan yüzdeye eklenir, kazanılmış alanın görüntüsüne döner, içindeki yaratık ölür. */
     function closeArea() {
+      if (trail.length) sfx('vf_capture');
       for (const i of trail) { g[i] = 1; fresh[i] = 255; }
       trail = [];
       comp.fill(0);
@@ -338,7 +341,8 @@ const Volfied = (() => {
         burst(e.x * CS, e.y * CS, e.boss ? '#ff2040' : COL[e.t], e.boss ? 60 : 24, e.boss ? 5 : 3);
         floatText(e.x * CS, e.y * CS, e.boss ? tl('boss_killed') : tl('killed'), e.boss ? '#ff5a6e' : '#ffffff');
         shake = Math.max(shake, e.boss ? 24 : 12); hp(e.boss ? 'heavy' : 'medium');
-        if (e.boss && li >= 10) freezeT = 5000;
+        sfx(e.boss ? 'vf_boss' : 'vf_kill');
+        if (e.boss && li >= 10) { freezeT = 5000; sfx('vf_freeze'); }
         creatures.splice(k, 1);
       }
       // %100 kuralı: harita %70 dolmadan tüm yaratıklar/canavar yok olduysa ya da alan zaten (neredeyse) tamamen kapandıysa
@@ -434,7 +438,7 @@ const Volfied = (() => {
     }
     function loseLife() {
       if (state !== 'play') return;
-      lives--; shake = 16; hp('error');
+      lives--; shake = 16; hp('error'); sfx('vf_hurt');
       burst((player.x + .5) * CS, (player.y + .5) * CS, '#ffd700', 22, 3);
       for (const i of trail) g[i] = 0;
       trail = []; dir = null; player.x = tstart[0]; player.y = tstart[1];
@@ -454,7 +458,7 @@ const Volfied = (() => {
       bonus = unlimited() ? 0 : Math.ceil(timeLeft / 1000) * 10;
       score += bonus;
       lives = Math.min(maxL(li), lives + 1);
-      dir = null; hp('medium');
+      dir = null; hp('medium'); sfx('vf_levelwin');
       if (li === FIRST_N - 1) { earned += FIRST_BONUS; firstShow = true; if (ui.credit) ui.credit(FIRST_BONUS); }   // ilk periyot bitti: bonus + tebrik, oyun 11. bölümle sürer
       if (li >= NL - 1) { earned += FINAL_BONUS; if (ui.credit) ui.credit(FINAL_BONUS); return finish(true, 'win'); }
       state = 'clear'; stT = firstShow ? 4200 : 2300; hud();
@@ -462,6 +466,7 @@ const Volfied = (() => {
     function finish(win, why) {
       if (!alive || state === 'over') return;
       state = 'over'; dir = null;
+      sfx(win ? 'vf_win' : 'vf_over');
       const reward = earned;
       const title = win ? tl('vf_win') : (why === 'time' ? tl('time_up') : tl('lives_out'));
       const lines = [tl('vf_l1', { c: cleared, n: NL }), tl('vf_l2', { p: Math.round(pct * 100) }), tl('vf_l3', { s: score }), tl('vf_l4', { r: reward })];

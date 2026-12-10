@@ -276,10 +276,37 @@ function maskName(n) {
   if (c.length <= 2) return c.join('');
   return c.slice(0, 2).join('') + '*'.repeat(Math.min(c.length - 2, 8));
 }
+/* ---- PT:(toplam oyuncu sayisi) — guncel sayi, sag alt kutu ---- */
+let ptSeq = 0;
+async function refreshPT() {
+  const el = document.getElementById('ptNum');
+  if (!el) return;
+  const seq = ++ptSeq;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?select=tg_id`, {
+      headers: Object.assign({ Prefer: 'count=exact', Range: '0-0' }, SB_HEAD)
+    });
+    const cr = r.headers.get('Content-Range') || '';
+    const m = /\/(\d+)$/.exec(cr);
+    let n = m ? Number(m[1]) : NaN;
+    if (!isFinite(n)) {                       // baslik okunamazsa: satir sayisi ile yedek
+      const rows = await r.json();
+      if (Array.isArray(rows)) n = rows.length;
+    }
+    if (seq === ptSeq && isFinite(n)) el.textContent = fmt(n);
+  } catch (_) {}
+}
+/* Siralama ekrani acikken sayac kendini tazeler (yeni oyuncu gelirse artar) */
+setInterval(() => {
+  const t = document.getElementById('tab-board');
+  if (t && t.classList.contains('active') && !document.hidden) refreshPT();
+}, 20000);
+
 let boardSeq = 0;
 async function renderBoard() {
   const el = $('#boardList'), seq = ++boardSeq;
   el.innerHTML = '<p class="muted">' + tl('board_loading') + '</p>';
+  refreshPT();
   try {
     await syncScore();
     const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?select=tg_id,name,wrgp&order=wrgp.desc&limit=20`, { headers: SB_HEAD });
@@ -582,6 +609,25 @@ $('#gQuit').onclick = () => {
 };
 document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => startGame(b.dataset.play));
 window.addEventListener('resize', () => { if (cur) fitCanvas(); });
+
+/* ---------- Ses düğmesi (oyun moduna göre sesler sfx.js'te) ---------- */
+(function () {
+  const b = $('#sndBtn');
+  if (!b) return;
+  const paint = () => {
+    const on = (typeof SFX === 'undefined') ? false : SFX.on();
+    b.textContent = on ? '🔊' : '🔇';
+    b.classList.toggle('off', !on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  };
+  b.onclick = () => {
+    if (typeof SFX !== 'undefined') { SFX.toggle(); if (SFX.on()) SFX.play('m3_tap'); }
+    paint(); haptic('light');
+  };
+  /* ilk dokunusta ses motoru acilir (tarayici kurali) */
+  document.addEventListener('pointerdown', () => { try { if (typeof SFX !== 'undefined') SFX.unlock(); } catch (_) {} }, { once: true, passive: true });
+  paint();
+})();
 
 /* ---------- Dil seçici ---------- */
 (function () {
