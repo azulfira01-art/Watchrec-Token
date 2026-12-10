@@ -7,38 +7,33 @@ const Match3 = (() => {
   const PTS_PER_WRGP = 250, MAX_REWARD = 8;   // 2000 puan = en yüksek ödül (8 WRGP)
   const SP = CS * 1.5;         // sprite boyutu (parlama payı dahil)
   const GEMS = [
-    { light: '#fff6b0', base: '#ffc400', dark: '#7a4a00' },   // 1 yildiz - sari / altin
-    { light: '#ffc0cc', base: '#ff2447', dark: '#78001a' },   // 2 kalp - kirmizi
-    { light: '#b8ffce', base: '#16d96a', dark: '#045c2e' },   // 3 ucgen - yesil
-    { light: '#b8e4ff', base: '#1a8bff', dark: '#043a7a' },   // 4 elmas - mavi
-    { light: '#e6c6ff', base: '#a437ff', dark: '#3d0a75' },   // 5 altigen - mor
-    { light: '#cdf2ff', base: '#00c8ff', dark: '#00375f' }    // 6 elmas (parlak kesim) - mavi isik
+    { light: '#fff8cc', base: '#ffcf3a', dark: '#8a5a00' },   // 1 altin tac / kadeh
+    { light: '#cfe6ff', base: '#2b7bff', dark: '#0a2a6b' },   // 2 mavi safir
+    { light: '#ffc6d2', base: '#ff2d55', dark: '#6d0018' },   // 3 yakut
+    { light: '#b9ffdb', base: '#0fd07a', dark: '#04512f' },   // 4 zumrut
+    { light: '#e6ccff', base: '#a248ff', dark: '#3a0a72' },   // 5 ametist
+    { light: '#ffe8ad', base: '#ff9d1a', dark: '#7a3d00' }    // 6 gunes madalyonu / yildirim
   ];
 
-  /* 0 yildiz, 1 kalp, 2 ucgen, 3 elmas (baklava/rhombus), 4 altigen, 5 elmas (parlak kesim) */
+  /* Antik Yunan ve degerli tas temasi: 6 ayri DIS SILUET
+     0 altin tac-kadeh · 1 mavi safir (yuvarlak kesim) · 2 yakut (damla kesim)
+     3 zumrut (zumrut kesim, kirpilmis dikdortgen) · 4 ametist (uzun altigen kristal)
+     5 gunes madalyonu / yildirim (8 isinli) */
   function poly(t, r) {
     const P = [];
+    const add = a => a.forEach(p => P.push([p[0] * r, p[1] * r]));
     if (t === 0) {
-      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + Math.PI / 5 * i, k = i % 2 ? r * .5 : r * 1.08; P.push([Math.cos(a) * k, Math.sin(a) * k]); }
+      add([[-1.00, .64], [-1.00, -.02], [-.60, .30], [-.30, -.82], [0, .08], [.30, -.82], [.60, .30], [1.00, -.02], [1.00, .64]]);
     } else if (t === 1) {
-      /* kalp: parametrik egri (16sin^3 t, 13cos t - 5cos2t - 2cos3t - cos4t) */
-      const M = 72;
-      for (let i = 0; i < M; i++) {
-        const a = Math.PI * 2 * i / M;
-        const hx = 16 * Math.pow(Math.sin(a), 3);
-        const hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
-        P.push([hx / 17.5 * r, -hy / 17.5 * r]);
-      }
+      for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + Math.PI * 2 * i / 16; P.push([Math.cos(a) * r, Math.sin(a) * r * .96]); }
     } else if (t === 2) {
-      [[0, -1.05], [.98, .66], [-.98, .66]].forEach(p => P.push([p[0] * r, p[1] * r]));
+      add([[0, -1.12], [.42, -.55], [.78, .05], [.72, .52], [.40, .88], [0, 1.00], [-.40, .88], [-.72, .52], [-.78, .05], [-.42, -.55]]);
     } else if (t === 3) {
-      [[0, -1.15], [.82, 0], [0, 1.15], [-.82, 0]].forEach(p => P.push([p[0] * r, p[1] * r]));
+      add([[-.74, -1.00], [.74, -1.00], [1.00, -.58], [1.00, .58], [.74, 1.00], [-.74, 1.00], [-1.00, .58], [-1.00, -.58]]);
     } else if (t === 4) {
-      for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; P.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      add([[-.52, -1.04], [.52, -1.04], [.94, 0], [.52, 1.04], [-.52, 1.04], [-.94, 0]]);
     } else {
-      /* 6. tas: parlak (brilliant) kesim elmas - rhombus/baklavadan farkli silüet:
-         ust tabla + tac + alt sivri uc. Kare sekil kaldirildi. */
-      [[-.58, -.66], [.58, -.66], [.95, -.20], [0, 1.12], [-.95, -.20]].forEach(p => P.push([p[0] * r, p[1] * r]));
+      for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + Math.PI * 2 * i / 16, k = i % 2 ? r * .58 : r * 1.06; P.push([Math.cos(a) * k, Math.sin(a) * k]); }
     }
     return P;
   }
@@ -61,6 +56,7 @@ const Match3 = (() => {
     let busy = false, over = false, alive = true, timeUp = false;
     let sel = null, drag = null, hint = null, lastAct = performance.now(), lastSec = 99;
     let parts = [], floats = [], rings = [], shake = 0, raf = 0, last = performance.now();
+    let shards = [], flashes = [];
     const rnd = n => Math.floor(Math.random() * n);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const mk = (r, c, t, y) => ({ t, r, c, x: c * CS, y: y === undefined ? r * CS : y, s: 1, a: 1, dying: false, fall: false, vy: 0, sq: 0 });
@@ -74,77 +70,122 @@ const Match3 = (() => {
       const path = (pts, k) => { k = k === undefined ? 1 : k; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k)); g.closePath(); };
       g.lineJoin = 'round'; g.lineCap = 'round';
 
-      /* 1) dis hale (yumusak neon) */
-      g.save(); g.shadowColor = G.base; g.shadowBlur = 13 * DPR;
-      path(P); g.fillStyle = G.base; g.fill(); g.restore();
+      /* 1) dis hale: karanlik zeminde silueti ayiran koyu+neon taban */
+      g.save(); g.shadowColor = G.base; g.shadowBlur = 12 * DPR;
+      path(P); g.fillStyle = G.dark; g.fill(); g.restore();
 
-      /* 2) govde: parlak canli renk (ust-sol acik, alt koyu) */
-      const gr = g.createLinearGradient(-r * .75, -r * .9, r * .7, r * .95);
-      gr.addColorStop(0, '#ffffff');
-      gr.addColorStop(.13, G.light);
-      gr.addColorStop(.42, G.base);
+      /* 2) govde: ust-sol parlak, alt koyu tas govdesi */
+      const gr = g.createLinearGradient(-r * .82, -r, r * .78, r);
+      gr.addColorStop(0, G.light);
+      gr.addColorStop(.30, G.base);
+      gr.addColorStop(.72, G.base);
       gr.addColorStop(1, G.dark);
       path(P); g.fillStyle = gr; g.fill();
 
-      /* 3) ic tabla: renkli, hafif aydinlik */
-      const kt = .58;
-      path(P, kt);
-      g.fillStyle = G.light; g.globalAlpha = .30; g.fill(); g.globalAlpha = 1;
-      g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
-
-      /* 4) faset isinlari */
-      g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.30)';
-      P.forEach(p => { g.beginPath(); g.moveTo(p[0] * .94, p[1] * .94); g.lineTo(p[0] * kt, p[1] * kt); g.stroke(); });
-
-      /* 5) alt-sagda hafif golge (hacim) */
+      /* 3) tema detaylari (clip icinde) */
       g.save(); path(P); g.clip();
-      const sh = g.createLinearGradient(r * .35, r * .3, r * .95, r * .95);
-      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.30)');
-      g.fillStyle = sh; g.fillRect(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+      if (t === 0) {
+        /* tac: bant cizgisi + uc degerli tas + sivri uc boncuklari */
+        g.strokeStyle = 'rgba(120,70,0,.55)'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(-r, r * .28); g.lineTo(r, r * .28); g.stroke();
+        [[-.62, .44, '#ff2d55'], [0, .44, '#2b7bff'], [.62, .44, '#0fd07a']].forEach(d => {
+          g.beginPath(); g.arc(d[0] * r, d[1] * r, r * .115, 0, 7);
+          g.fillStyle = d[2]; g.fill();
+          g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1; g.stroke();
+          g.beginPath(); g.arc(d[0] * r - r * .04, d[1] * r - r * .04, r * .035, 0, 7);
+          g.fillStyle = 'rgba(255,255,255,.9)'; g.fill();
+        });
+        [[-.30, -.82], [0, .08], [.30, -.82]].forEach(p => {
+          g.beginPath(); g.arc(p[0] * r, p[1] * r + r * .1, r * .075, 0, 7);
+          g.fillStyle = '#fff8cc'; g.fill();
+        });
+      } else if (t === 1) {
+        /* safir: yuvarlak kesim - masa + faset isinlari */
+        const kt = .52;
+        g.beginPath();
+        for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + Math.PI / 4 * i; const x = Math.cos(a) * r * kt, y = Math.sin(a) * r * kt; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.closePath(); g.fillStyle = 'rgba(210,238,255,.42)'; g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.3; g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1;
+        for (let i = 0; i < 8; i++) {
+          const a = -Math.PI / 2 + Math.PI / 4 * i;
+          g.beginPath(); g.moveTo(Math.cos(a) * r * .96, Math.sin(a) * r * .92); g.lineTo(Math.cos(a) * r * kt, Math.sin(a) * r * kt); g.stroke();
+        }
+      } else if (t === 2) {
+        /* yakut: damla kesim - orta hat + cephe catlaklari */
+        g.strokeStyle = 'rgba(255,255,255,.62)'; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(0, -r * 1.05); g.lineTo(0, r * .95); g.stroke();
+        g.beginPath(); g.moveTo(-r * .70, r * .12); g.lineTo(r * .70, r * .12); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.32)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(0, r * .12); g.lineTo(-r * .40, r * .82); g.stroke();
+        g.beginPath(); g.moveTo(0, r * .12); g.lineTo(r * .40, r * .82); g.stroke();
+        g.beginPath(); g.moveTo(-r * .45, -r * .45); g.lineTo(0, -r * 1.05); g.lineTo(r * .45, -r * .45); g.closePath();
+        g.fillStyle = 'rgba(255,255,255,.28)'; g.fill();
+      } else if (t === 3) {
+        /* zumrut: zumrut kesim - basamakli ic cerceveler ve kose egikleri */
+        g.strokeStyle = 'rgba(210,255,232,.75)'; g.lineWidth = 1.3;
+        rr(g, -r * .62, -r * .86, r * 1.24, r * 1.72, r * .12); g.stroke();
+        g.strokeStyle = 'rgba(210,255,232,.42)'; g.lineWidth = 1;
+        rr(g, -r * .36, -r * .52, r * .72, r * 1.04, r * .08); g.stroke();
+        g.strokeStyle = 'rgba(0,60,30,.30)'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(-r * .74, -r * .58); g.lineTo(r * .74, r * .58); g.stroke();
+      } else if (t === 4) {
+        /* ametist: kristal - dikey cizgi ve iki faset seridi */
+        g.strokeStyle = 'rgba(255,255,255,.62)'; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(0, -r * 1.0); g.lineTo(0, r * 1.0); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.34)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-r * .50, -r * .42); g.lineTo(0, -r * .10); g.lineTo(r * .50, -r * .42); g.stroke();
+        g.beginPath(); g.moveTo(-r * .50, r * .42); g.lineTo(0, r * .10); g.lineTo(r * .50, r * .42); g.stroke();
+      } else {
+        /* gunes madalyonu: 8 isin + ortada yildirim */
+        g.strokeStyle = 'rgba(255,244,190,.60)'; g.lineWidth = 1.2;
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI / 4 * i;
+          g.beginPath(); g.moveTo(Math.cos(a) * r * .34, Math.sin(a) * r * .34); g.lineTo(Math.cos(a) * r * .94, Math.sin(a) * r * .94); g.stroke();
+        }
+        g.beginPath();
+        g.moveTo(r * .10, -r * .72); g.lineTo(-r * .36, r * .06); g.lineTo(-r * .02, r * .06);
+        g.lineTo(-r * .12, r * .72); g.lineTo(r * .38, -r * .10); g.lineTo(r * .02, -r * .10);
+        g.closePath();
+        g.fillStyle = '#fffbe0'; g.fill();
+        g.strokeStyle = 'rgba(150,80,0,.55)'; g.lineWidth = 1.2; g.stroke();
+      }
       g.restore();
 
-      /* 6) koyu dis hat */
-      path(P); g.lineWidth = 2.2; g.strokeStyle = 'rgba(0,0,0,.5)'; g.stroke();
+      /* 4) alt-sag hacim golgesi */
+      g.save(); path(P); g.clip();
+      const sh = g.createLinearGradient(r * .30, r * .26, r * .96, r * .96);
+      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.34)');
+      g.fillStyle = sh; g.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8);
+      g.restore();
 
-      /* 6b) neon dis kenar (teknolojik parlaklik) */
+      /* 5) koyu kontur (yuksek kontrast) */
+      path(P); g.lineWidth = 2.4; g.strokeStyle = 'rgba(4,8,20,.62)'; g.stroke();
+
+      /* 6) ince parlak kenar + neon isima */
       g.save();
-      path(P); g.shadowColor = G.base; g.shadowBlur = 7 * DPR;
-      g.lineWidth = 2.4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke();
+      path(P); g.shadowColor = G.base; g.shadowBlur = 8 * DPR;
+      g.lineWidth = 1.8; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke();
       g.restore();
-      path(P); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
+      path(P); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.45)'; g.stroke();
 
-      /* 7) ust-sol cam kenar isigi (sadece ust yay) */
+      /* 7) ust-sol cam kenar isigi */
       g.save(); path(P); g.clip();
-      g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)';
+      g.lineWidth = 2.6; g.strokeStyle = 'rgba(255,255,255,.82)';
       g.beginPath(); g.moveTo(P[0][0], P[0][1]);
-      for (let q = 1; q < P.length; q++) g.lineTo(P[q][0], P[q][1]);
+      for (let q = 1; q < Math.min(P.length, Math.ceil(P.length * .55)); q++) g.lineTo(P[q][0], P[q][1]);
       g.stroke();
       g.restore();
 
       /* 8) cam yansimalari */
-      g.beginPath(); g.ellipse(-r * .30, -r * .42, r * .25, r * .11, -.8, 0, 7);
-      g.fillStyle = 'rgba(255,255,255,.95)'; g.fill();
-      g.beginPath(); g.ellipse(-r * .09, -r * .58, r * .09, r * .045, -.55, 0, 7);
-      g.fillStyle = 'rgba(255,255,255,.65)'; g.fill();
-      g.beginPath(); g.arc(r * .36, r * .36, r * .06, 0, 7);
-      g.fillStyle = 'rgba(255,255,255,.55)'; g.fill();
+      g.beginPath(); g.ellipse(-r * .28, -r * .44, r * .22, r * .10, -.8, 0, 7);
+      g.fillStyle = 'rgba(255,255,255,.92)'; g.fill();
+      g.beginPath(); g.ellipse(-r * .06, -r * .60, r * .08, r * .04, -.55, 0, 7);
+      g.fillStyle = 'rgba(255,255,255,.60)'; g.fill();
+      g.beginPath(); g.arc(r * .34, r * .34, r * .055, 0, 7);
+      g.fillStyle = 'rgba(255,255,255,.50)'; g.fill();
       return c;
     }
-    function makeBg() {
-      const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
-      const g = c.getContext('2d'); g.scale(DPR, DPR);
-      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#13214a'); bg.addColorStop(1, '#070b1a');
-      g.fillStyle = bg; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 45; i++) { g.fillStyle = 'rgba(160,210,255,' + (.08 + Math.random() * .25) + ')'; g.beginPath(); g.arc(Math.random() * W, Math.random() * H, .6 + Math.random() * 1.4, 0, 7); g.fill(); }
-      rr(g, 8, 8, W - 16, HH - 14, 14); g.fillStyle = 'rgba(255,255,255,.05)'; g.fill(); g.strokeStyle = 'rgba(0,210,255,.4)'; g.lineWidth = 1.5; g.stroke();
-      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
-        rr(g, q * CS + 2.5, HH + r * CS + 2.5, CS - 5, CS - 5, 11);
-        g.fillStyle = (r + q) % 2 ? 'rgba(45,85,160,.38)' : 'rgba(18,36,84,.55)'; g.fill();
-        g.strokeStyle = 'rgba(0,210,255,.14)'; g.lineWidth = 1; g.stroke();
-      }
-      return c;
-    }
-    const spr = GEMS.map((_, t) => makeSprite(t));
     const bgImg = makeBg();
 
     /* ---- Oyun mantığı ---- */
@@ -207,10 +248,22 @@ const Match3 = (() => {
       await sleep(400);
     }
     function burst(g) {
-      const col = GEMS[g.t].base, cx = g.x + CS / 2, cy = g.y + CS / 2;
-      for (let i = 0; i < 14; i++) {
-        const a = Math.random() * 6.283, v = 1.5 + Math.random() * 5;
-        parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 1, col: i % 3 ? col : '#ffffff', sz: 2 + Math.random() * 4 });
+      const col = GEMS[g.t].base, lit = GEMS[g.t].light, cx = g.x + CS / 2, cy = g.y + CS / 2;
+      /* 1) kirilma: kucuk ucgen kristal parcalari (tas renginde) */
+      for (let i = 0; i < 7; i++) {
+        const a = Math.random() * 6.283, v = 1.2 + Math.random() * 3.6;
+        shards.push({
+          x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.6,
+          rot: Math.random() * 6.283, rv: (Math.random() - .5) * .34,
+          sz: 2.6 + Math.random() * 3.4, life: 1, col: i % 4 ? col : lit
+        });
+      }
+      /* 2) isima: kisa, tasin renginde patlama halkasi */
+      flashes.push({ x: cx, y: cy, r: CS * .18, life: 1, col: lit, base: col });
+      /* 3) ince kivilcimlar */
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * 6.283, v = 1.8 + Math.random() * 4.6;
+        parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 1, col: i % 3 ? col : '#ffffff', sz: 1.6 + Math.random() * 2.6 });
       }
     }
     const hud = () => ui.hud(tl('score') + ` <b>${score}</b>`);
@@ -311,6 +364,13 @@ const Match3 = (() => {
       parts = parts.filter(p => p.life > 0);
       rings.forEach(q => { q.r += 4.5; q.life -= .05; });
       rings = rings.filter(q => q.life > 0);
+      shards.forEach(s => {
+        s.x += s.vx; s.y += s.vy; s.vy += .26; s.vx *= .985;
+        s.rot += s.rv; s.life -= .028;
+      });
+      shards = shards.filter(s => s.life > 0);
+      flashes.forEach(f => { f.r += 3.2; f.life -= .07; });
+      flashes = flashes.filter(f => f.life > 0);
       floats.forEach(f => { f.y -= .8; f.life -= .018; });
       floats = floats.filter(f => f.life > 0);
       shake *= .85; if (shake < .4) shake = 0;
@@ -370,6 +430,22 @@ const Match3 = (() => {
       }
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c]) drawGem(grid[r][c], now);
       ctx.globalCompositeOperation = 'lighter';
+      /* esneme isimasi: tas renginde yumusak patlama */
+      flashes.forEach(f => {
+        const g2 = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+        g2.addColorStop(0, f.col); g2.addColorStop(.55, f.base); g2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = Math.max(0, f.life * .85);
+        ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+      });
+      /* kirilan kristal parcalari */
+      shards.forEach(s => {
+        ctx.globalAlpha = Math.max(0, s.life) * .95;
+        ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+        ctx.beginPath(); ctx.moveTo(0, -s.sz); ctx.lineTo(s.sz * .85, s.sz * .7); ctx.lineTo(-s.sz * .85, s.sz * .7); ctx.closePath();
+        ctx.fillStyle = s.col; ctx.fill();
+        ctx.lineWidth = .8; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
+        ctx.restore();
+      });
       rings.forEach(q => { ctx.globalAlpha = Math.max(0, q.life); ctx.strokeStyle = q.col; ctx.lineWidth = 4 * q.life + 1; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); });
       parts.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(.5, p.sz * p.life), 0, 7); ctx.fill(); });
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
