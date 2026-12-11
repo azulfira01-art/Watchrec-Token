@@ -227,6 +227,8 @@ const Volfied = (() => {
     let creatures = [];
     const parts = [], texts = [];
     let firstShow = false;
+    let timeArmed = true;   // reklamla devam edildikten sonra sure ilk hareketle baslar
+    let dirLock = false;    // alan kapandi: parmak kalkana kadar yon kabul edilmez
     let freezeT = 0;   // büyük canavar ölünce (11+. bölüm) diğer yaratıklar 5 sn donar
 
     const hud = () => {
@@ -277,11 +279,12 @@ const Volfied = (() => {
       freezeT = 0; creatures = []; creatures.push(mk(L.bt, true)); if (L.bt2) creatures.push(mk(L.bt2, true)); for (const t of L.cr) creatures.push(mk(t, false));
       initSky();
       tw = []; ss = []; for (let k = 0; k < (L.br ? 120 : 40); k++) tw.push({ x: Math.random() * W, y: Math.random() * H, p: Math.random() * 6, s: Math.random() < .2 ? 2 : 1, z: L.br ? [.4, .8, 1.4][k % 3] : 0, g: !!L.br && k % 6 === 0, c: k % 4 });
-      dirty = true; state = 'intro'; stT = 2300; hud();
+      timeArmed = true; dirty = true; state = 'intro'; stT = 2300; hud();
     }
 
     /* ---------- Oyuncu ---------- */
     function setDir(dx, dy) {
+      if (dirLock) return;                                   // kesim bitti: yeni yon bekle
       const d = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
       if (trail.length && dir && d[0] === -dir[0] && d[1] === -dir[1]) return;
       dir = d; sfx('vf_move');
@@ -294,11 +297,15 @@ const Volfied = (() => {
       if (c === 2) return;
       if (c === 1) {
         player.x = nx; player.y = ny;
-        if (trail.length) { closeArea(); dir = null; }
+        if (trail.length) {
+          closeArea(); dir = null;
+          dirLock = true;                                    // kesim alani bitti: imlec burada durur,
+        }                                                    // ekranin kosesine kadar gitmez
         return;
       }
       if (!trail.length) tstart = [player.x, player.y];
       g[ny * GW + nx] = 2; trail.push(ny * GW + nx);
+      if (!timeArmed) { timeArmed = true; hud(); }            // reklamli devam: sure ilk hareketle baslar
       if (trail.length % 3 === 0) sfx('vf_draw');
       player.x = nx; player.y = ny;
     }
@@ -431,7 +438,7 @@ const Volfied = (() => {
         state = 'cont'; dir = null;
         return ui.cont(CONT_NEED(li), maxL(li), ok => {
           if (!alive || state !== 'cont') return;
-          if (ok) { lives = maxL(li); startLevel(li); } else finish(false, why);   // reklam izlendi: aynı bölüm baştan, 3 canla, süre de baştan
+          if (ok) { lives = maxL(li); startLevel(li); timeArmed = false; dirLock = false; } else finish(false, why);   // reklam izlendi: aynı bölüm baştan, 3 canla, süre de baştan
         });
       }
       return finish(false, why);
@@ -441,7 +448,7 @@ const Volfied = (() => {
       lives--; shake = 16; hp('error'); sfx('vf_hurt');
       burst((player.x + .5) * CS, (player.y + .5) * CS, '#ffd700', 22, 3);
       for (const i of trail) g[i] = 0;
-      trail = []; dir = null; player.x = tstart[0]; player.y = tstart[1];
+      trail = []; dir = null; dirLock = true; player.x = tstart[0]; player.y = tstart[1];
       hud();
       if (lives <= 0) return noLives('life');
       state = 'pause'; stT = 700;
@@ -482,7 +489,7 @@ const Volfied = (() => {
       if (state === 'clear') { stT -= STEP; if (stT <= 0) startLevel(li + 1); return; }
       if (state !== 'play') return;
       tick++;
-      timeLeft -= STEP;
+      if (timeArmed) timeLeft -= STEP;                       // ilk harekete kadar sure islemez
       const sec = Math.ceil(timeLeft / 1000);
       if (sec !== lastSec) { lastSec = sec; hud(); if (sec <= 5 && sec > 0) hp('medium'); }
       if (timeLeft <= 0) { timeLeft = 0; hud(); return noLives('time'); }
@@ -743,17 +750,17 @@ const Volfied = (() => {
 
     /* ---------- Girdi: kaydırma + ok tuşları ---------- */
     let sp = null, moved = false, tapT = 0;
-    cv.onpointerdown = e => { moved = false; tapT = performance.now(); sp = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
+    cv.onpointerdown = e => { moved = false; dirLock = false; tapT = performance.now(); sp = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
     cv.onpointermove = e => {
       if (!sp) return;
       const dx = e.clientX - sp.x, dy = e.clientY - sp.y;
       if (Math.hypot(dx, dy) > 14) { moved = true; setDir(dx, dy); sp = { x: e.clientX, y: e.clientY }; }
     };
-    cv.onpointerup = () => { if (sp && !moved && performance.now() - tapT < 400 && state === 'play') dir = null; sp = null; };   // sadece dokunma = cisim olduğu yerde durur
-    cv.onpointercancel = () => { sp = null; };
+    cv.onpointerup = () => { if (sp && !moved && performance.now() - tapT < 400 && state === 'play') dir = null; dirLock = false; sp = null; };   // sadece dokunma = cisim olduğu yerde durur
+    cv.onpointercancel = () => { dirLock = false; sp = null; };
     const keyH = e => {
       const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (m) { e.preventDefault(); setDir(m[0], m[1]); } else if (e.key === ' ') { e.preventDefault(); dir = null; }
+      if (m) { e.preventDefault(); dirLock = false; setDir(m[0], m[1]); } else if (e.key === ' ') { e.preventDefault(); dir = null; }
     };
     window.addEventListener('keydown', keyH);
 

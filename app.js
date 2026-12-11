@@ -151,7 +151,7 @@ function render() {
   setT('#invCount', S.invited);
   const out = S.lives <= 0;
   document.querySelectorAll('[data-play]').forEach(b => b.disabled = out);
-  const full = S.lives >= MAX_LIVES;
+  const full = S.lives >= MAX_LIVES || adBtnBusy;   // reklam surerken buton kilitli kalir
   $('#adBtn').disabled = full;
   const left = LIFE_REGEN_MS - (Date.now() - S.lastRegen);
   $('#lifeTimer').textContent = S.lives >= MAX_LIVES ? tl('life_full') : tl('life_next', { m: Math.max(0, Math.floor(left / 60000)), s: Math.max(0, Math.floor(left / 1000) % 60) });
@@ -470,13 +470,23 @@ async function watchAd(onDone, onFail) {
 }
 /* Buton: can 5'ten azsa aktif → +1 can */
 let adBtnBusy = false;
+function adBtnFinish() {
+  /* Reklam bitti (başarılı ya da değil): kilit HER durumda açılır.
+     Eskiden başarılı reklamdan sonra adBtnBusy true kalıyordu ve
+     ikinci kez basıldığında hiçbir şey olmuyordu (zincir kırılıyordu). */
+  adBtnBusy = false;
+  const b = $('#adBtn');
+  if (b) { b.disabled = S.lives >= MAX_LIVES; b.removeAttribute('data-busy'); }
+  render();
+}
 $('#adBtn').onclick = () => {
   if (S.lives >= MAX_LIVES || adBtnBusy) return;
-  $('#adBtn').disabled = true;
-  watchAd(() => {
-    S.lives = Math.min(MAX_LIVES, S.lives + 1); save(); render(); toast(tl('got_life'));
-  }, () => { adBtnBusy = false; render(); });
   adBtnBusy = true;                                              // çift tıklama ikinci reklam başlatamaz
+  const b = $('#adBtn'); if (b) { b.disabled = true; b.setAttribute('data-busy', '1'); }
+  watchAd(
+    () => { S.lives = Math.min(MAX_LIVES, S.lives + 1); save(); render(); toast(tl('got_life')); adBtnFinish(); },
+    () => { adBtnFinish(); }
+  );
 };
 
 /* ---------- Telegram dikey kaydırma kilidi (oyun sırasında aşağı kaydırarak kapanmayı engeller) ---------- */
