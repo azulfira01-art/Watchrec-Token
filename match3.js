@@ -70,120 +70,146 @@ const Match3 = (() => {
       const path = (pts, k) => { k = k === undefined ? 1 : k; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k)); g.closePath(); };
       g.lineJoin = 'round'; g.lineCap = 'round';
 
-      /* 1) dis hale: karanlik zeminde silueti ayiran koyu+neon taban */
-      g.save(); g.shadowColor = G.base; g.shadowBlur = 12 * DPR;
-      path(P); g.fillStyle = G.dark; g.fill(); g.restore();
+      /* 1) koyu taban + neon hale: siluet karanlik zeminde net ayrilir */
+      g.save(); g.shadowColor = G.base; g.shadowBlur = 15 * DPR;
+      path(P, .97); g.fillStyle = 'rgba(3,7,18,.96)'; g.fill(); g.restore();
+      path(P, .94); g.fillStyle = G.dark; g.fill();
 
-      /* 2) govde: ust-sol parlak, alt koyu tas govdesi */
-      const gr = g.createLinearGradient(-r * .82, -r, r * .78, r);
-      gr.addColorStop(0, G.light);
-      gr.addColorStop(.30, G.base);
-      gr.addColorStop(.72, G.base);
-      gr.addColorStop(1, G.dark);
+      /* 2) govde: dogrudan doygun tas rengi, beyaz tepe yok */
+      const gr = g.createLinearGradient(-r * .95, -r, r * .85, r);
+      gr.addColorStop(0, G.base); gr.addColorStop(.45, G.base); gr.addColorStop(1, G.dark);
       path(P); g.fillStyle = gr; g.fill();
 
-      /* 3) tema detaylari (clip icinde) */
+      /* 3) isik: ust-solda kucuk isik + merkezde ic parlama */
       g.save(); path(P); g.clip();
+      const lg = g.createLinearGradient(-r, -r, r * .18, r * .40);
+      lg.addColorStop(0, G.light); lg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalAlpha = .45; g.fillStyle = lg; g.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8); g.globalAlpha = 1;
+      const cg = g.createRadialGradient(-r * .10, -r * .16, r * .05, -r * .05, -r * .06, r * .80);
+      cg.addColorStop(0, 'rgba(255,255,255,.24)'); cg.addColorStop(.5, 'rgba(255,255,255,.05)'); cg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = cg; g.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8);
+      g.restore();
+
+      /* 4) tema detaylari (clip icinde): kesim yuzeyleri ve ic islemeler */
+      g.save(); path(P); g.clip();
+      g.lineCap = 'round';
+      const LIGHT = 'rgba(255,255,255,.42)', MID = 'rgba(255,255,255,.20)', DARKL = 'rgba(0,0,0,.32)';
       if (t === 0) {
-        /* tac: bant cizgisi + uc degerli tas + sivri uc boncuklari */
-        g.strokeStyle = 'rgba(120,70,0,.55)'; g.lineWidth = 1.6;
-        g.beginPath(); g.moveTo(-r, r * .28); g.lineTo(r, r * .28); g.stroke();
-        [[-.62, .44, '#ff2d55'], [0, .44, '#2b7bff'], [.62, .44, '#0fd07a']].forEach(d => {
-          g.beginPath(); g.arc(d[0] * r, d[1] * r, r * .115, 0, 7);
+        /* altin tac: bant, uc degerli tas, uc boncuk */
+        g.strokeStyle = DARKL; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(-r * .96, r * .18); g.lineTo(r * .96, r * .18); g.stroke();
+        g.strokeStyle = LIGHT; g.lineWidth = 1; g.beginPath(); g.moveTo(-r * .96, r * .10); g.lineTo(r * .96, r * .10); g.stroke();
+        [[-.60, .44, '#ff2d55'], [0, .44, '#2b7bff'], [.60, .44, '#0fd07a']].forEach(d => {
+          g.beginPath(); g.arc(d[0] * r, d[1] * r, r * .125, 0, 7);
           g.fillStyle = d[2]; g.fill();
-          g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1; g.stroke();
-          g.beginPath(); g.arc(d[0] * r - r * .04, d[1] * r - r * .04, r * .035, 0, 7);
-          g.fillStyle = 'rgba(255,255,255,.9)'; g.fill();
+          g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1.4; g.stroke();
+          g.beginPath(); g.arc(d[0] * r - r * .045, d[1] * r - r * .05, r * .04, 0, 7);
+          g.fillStyle = 'rgba(255,255,255,.75)'; g.fill();
         });
-        [[-.30, -.82], [0, .08], [.30, -.82]].forEach(p => {
-          g.beginPath(); g.arc(p[0] * r, p[1] * r + r * .1, r * .075, 0, 7);
-          g.fillStyle = '#fff8cc'; g.fill();
+        [[-.30, -.82], [0, .02], [.30, -.82]].forEach(p => {
+          g.beginPath(); g.arc(p[0] * r, p[1] * r + r * .12, r * .085, 0, 7);
+          g.fillStyle = '#fff3b0'; g.fill();
+          g.strokeStyle = 'rgba(90,55,0,.55)'; g.lineWidth = 1.2; g.stroke();
         });
+        g.strokeStyle = 'rgba(120,70,0,.40)'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(-r * .72, r * .70); g.lineTo(r * .72, r * .70); g.stroke();
       } else if (t === 1) {
-        /* safir: yuvarlak kesim - masa + faset isinlari */
-        const kt = .52;
+        /* mavi safir: yuvarlak kesim - 8 kenarli masa, tac ve alt fasetler */
+        const kt = .50;
         g.beginPath();
         for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + Math.PI / 4 * i; const x = Math.cos(a) * r * kt, y = Math.sin(a) * r * kt; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-        g.closePath(); g.fillStyle = 'rgba(210,238,255,.42)'; g.fill();
-        g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.3; g.stroke();
-        g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1;
+        g.closePath(); g.fillStyle = 'rgba(190,225,255,.30)'; g.fill();
+        g.strokeStyle = LIGHT; g.lineWidth = 1.4; g.stroke();
+        g.strokeStyle = MID; g.lineWidth = 1;
         for (let i = 0; i < 8; i++) {
           const a = -Math.PI / 2 + Math.PI / 4 * i;
-          g.beginPath(); g.moveTo(Math.cos(a) * r * .96, Math.sin(a) * r * .92); g.lineTo(Math.cos(a) * r * kt, Math.sin(a) * r * kt); g.stroke();
+          g.beginPath(); g.moveTo(Math.cos(a) * r * .94, Math.sin(a) * r * .92); g.lineTo(Math.cos(a) * r * kt, Math.sin(a) * r * kt); g.stroke();
         }
+        g.strokeStyle = DARKL; g.lineWidth = 1.4;
+        g.beginPath(); g.arc(0, 0, r * .74, Math.PI * .15, Math.PI * .85); g.stroke();
       } else if (t === 2) {
-        /* yakut: damla kesim - orta hat + cephe catlaklari */
-        g.strokeStyle = 'rgba(255,255,255,.62)'; g.lineWidth = 1.2;
-        g.beginPath(); g.moveTo(0, -r * 1.05); g.lineTo(0, r * .95); g.stroke();
-        g.beginPath(); g.moveTo(-r * .70, r * .12); g.lineTo(r * .70, r * .12); g.stroke();
-        g.strokeStyle = 'rgba(255,255,255,.32)'; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(0, r * .12); g.lineTo(-r * .40, r * .82); g.stroke();
-        g.beginPath(); g.moveTo(0, r * .12); g.lineTo(r * .40, r * .82); g.stroke();
-        g.beginPath(); g.moveTo(-r * .45, -r * .45); g.lineTo(0, -r * 1.05); g.lineTo(r * .45, -r * .45); g.closePath();
-        g.fillStyle = 'rgba(255,255,255,.28)'; g.fill();
+        /* yakut: damla kesim - kemer hatti, orta hat, pavyon fasetleri */
+        g.strokeStyle = LIGHT; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(-r * .66, r * .06); g.lineTo(r * .66, r * .06); g.stroke();
+        g.beginPath(); g.moveTo(0, -r * 1.02); g.lineTo(0, r * .06); g.stroke();
+        g.strokeStyle = MID; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(0, r * .06); g.lineTo(-r * .44, r * .80); g.stroke();
+        g.beginPath(); g.moveTo(0, r * .06); g.lineTo(r * .44, r * .80); g.stroke();
+        g.beginPath(); g.moveTo(-r * .66, r * .06); g.lineTo(0, -r * 1.02); g.lineTo(r * .66, r * .06); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.16)';
+        g.beginPath(); g.moveTo(-r * .46, -r * .40); g.lineTo(0, -r * 1.02); g.lineTo(r * .20, -r * .40); g.closePath(); g.fill();
+        g.strokeStyle = DARKL; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(-r * .60, r * .52); g.lineTo(0, r * .92); g.lineTo(r * .60, r * .52); g.stroke();
       } else if (t === 3) {
-        /* zumrut: zumrut kesim - basamakli ic cerceveler ve kose egikleri */
-        g.strokeStyle = 'rgba(210,255,232,.75)'; g.lineWidth = 1.3;
-        rr(g, -r * .62, -r * .86, r * 1.24, r * 1.72, r * .12); g.stroke();
-        g.strokeStyle = 'rgba(210,255,232,.42)'; g.lineWidth = 1;
-        rr(g, -r * .36, -r * .52, r * .72, r * 1.04, r * .08); g.stroke();
-        g.strokeStyle = 'rgba(0,60,30,.30)'; g.lineWidth = 1.6;
-        g.beginPath(); g.moveTo(-r * .74, -r * .58); g.lineTo(r * .74, r * .58); g.stroke();
+        /* zumrut: basamakli zümrüt kesim - ic ice cerceveler + kose kirik */
+        g.strokeStyle = LIGHT; g.lineWidth = 1.4;
+        rr(g, -r * .60, -r * .84, r * 1.20, r * 1.68, r * .10); g.stroke();
+        g.strokeStyle = MID; g.lineWidth = 1;
+        rr(g, -r * .34, -r * .50, r * .68, r * 1.00, r * .07); g.stroke();
+        g.strokeStyle = DARKL; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(-r * .70, -r * .92); g.lineTo(r * .70, r * .92); g.stroke();
+        g.beginPath(); g.moveTo(-r * .70, r * .92); g.lineTo(r * .70, -r * .92); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.14)';
+        g.beginPath(); g.moveTo(-r * .60, -r * .84); g.lineTo(r * .60, -r * .84); g.lineTo(r * .34, -r * .50); g.lineTo(-r * .34, -r * .50); g.closePath(); g.fill();
       } else if (t === 4) {
-        /* ametist: kristal - dikey cizgi ve iki faset seridi */
-        g.strokeStyle = 'rgba(255,255,255,.62)'; g.lineWidth = 1.2;
-        g.beginPath(); g.moveTo(0, -r * 1.0); g.lineTo(0, r * 1.0); g.stroke();
-        g.strokeStyle = 'rgba(255,255,255,.34)'; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(-r * .50, -r * .42); g.lineTo(0, -r * .10); g.lineTo(r * .50, -r * .42); g.stroke();
-        g.beginPath(); g.moveTo(-r * .50, r * .42); g.lineTo(0, r * .10); g.lineTo(r * .50, r * .42); g.stroke();
+        /* ametist: uzun kristal - dikey hat ve faset seritleri */
+        g.strokeStyle = LIGHT; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(0, -r * 1.02); g.lineTo(0, r * 1.02); g.stroke();
+        g.strokeStyle = MID; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-r * .48, -r * .44); g.lineTo(0, -r * .08); g.lineTo(r * .48, -r * .44); g.stroke();
+        g.beginPath(); g.moveTo(-r * .48, r * .44); g.lineTo(0, r * .08); g.lineTo(r * .48, r * .44); g.stroke();
+        g.strokeStyle = DARKL; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(-r * .56, -r * .72); g.lineTo(-r * .14, -r * .08); g.stroke();
+        g.beginPath(); g.moveTo(r * .56, r * .72); g.lineTo(r * .14, r * .08); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.18)';
+        g.beginPath(); g.moveTo(-r * .50, -r * 1.00); g.lineTo(0, -r * 1.04); g.lineTo(0, -r * .08); g.lineTo(-r * .48, -r * .44); g.closePath(); g.fill();
       } else {
         /* gunes madalyonu: 8 isin + ortada yildirim */
-        g.strokeStyle = 'rgba(255,244,190,.60)'; g.lineWidth = 1.2;
+        g.strokeStyle = 'rgba(255,246,210,.55)'; g.lineWidth = 1.4;
         for (let i = 0; i < 8; i++) {
           const a = Math.PI / 4 * i;
-          g.beginPath(); g.moveTo(Math.cos(a) * r * .34, Math.sin(a) * r * .34); g.lineTo(Math.cos(a) * r * .94, Math.sin(a) * r * .94); g.stroke();
+          g.beginPath(); g.moveTo(Math.cos(a) * r * .30, Math.sin(a) * r * .30); g.lineTo(Math.cos(a) * r * .95, Math.sin(a) * r * .95); g.stroke();
         }
+        g.beginPath(); g.arc(0, 0, r * .34, 0, 7);
+        g.fillStyle = 'rgba(255,180,40,.55)'; g.fill();
+        g.strokeStyle = 'rgba(80,40,0,.55)'; g.lineWidth = 1.4; g.stroke();
         g.beginPath();
-        g.moveTo(r * .10, -r * .72); g.lineTo(-r * .36, r * .06); g.lineTo(-r * .02, r * .06);
-        g.lineTo(-r * .12, r * .72); g.lineTo(r * .38, -r * .10); g.lineTo(r * .02, -r * .10);
+        g.moveTo(r * .10, -r * .66); g.lineTo(-r * .34, r * .04); g.lineTo(-r * .02, r * .04);
+        g.lineTo(-r * .12, r * .66); g.lineTo(r * .36, -r * .10); g.lineTo(r * .02, -r * .10);
         g.closePath();
-        g.fillStyle = '#fffbe0'; g.fill();
-        g.strokeStyle = 'rgba(150,80,0,.55)'; g.lineWidth = 1.2; g.stroke();
+        g.fillStyle = '#fff8d8'; g.fill();
+        g.strokeStyle = 'rgba(120,60,0,.65)'; g.lineWidth = 1.3; g.stroke();
       }
       g.restore();
 
-      /* 4) alt-sag hacim golgesi */
+      /* 5) alt-sag hacim golgesi */
       g.save(); path(P); g.clip();
-      const sh = g.createLinearGradient(r * .30, r * .26, r * .96, r * .96);
-      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.34)');
+      const sh = g.createLinearGradient(r * .20, r * .18, r * .98, r * .98);
+      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.40)');
       g.fillStyle = sh; g.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8);
       g.restore();
 
-      /* 5) koyu kontur (yuksek kontrast) */
-      path(P); g.lineWidth = 2.4; g.strokeStyle = 'rgba(4,8,20,.62)'; g.stroke();
+      /* 6) kalin koyu kontur: yuksek kontrast */
+      path(P); g.lineWidth = 3; g.strokeStyle = 'rgba(2,6,16,.72)'; g.stroke();
 
-      /* 6) ince parlak kenar + neon isima */
-      g.save();
-      path(P); g.shadowColor = G.base; g.shadowBlur = 8 * DPR;
-      g.lineWidth = 1.8; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke();
-      g.restore();
-      path(P); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.45)'; g.stroke();
+      /* 7) neon kenar: tasin renginde isima + ince beyaz cizgi */
+      g.save(); path(P); g.shadowColor = G.base; g.shadowBlur = 10 * DPR;
+      g.lineWidth = 1.7; g.strokeStyle = G.light; g.stroke(); g.restore();
+      path(P); g.lineWidth = .9; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
 
-      /* 7) ust-sol cam kenar isigi */
+      /* 8) ust-sol kenar isigi: ince, silueti bozmaz */
       g.save(); path(P); g.clip();
-      g.lineWidth = 2.6; g.strokeStyle = 'rgba(255,255,255,.82)';
+      g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.50)';
       g.beginPath(); g.moveTo(P[0][0], P[0][1]);
-      for (let q = 1; q < Math.min(P.length, Math.ceil(P.length * .55)); q++) g.lineTo(P[q][0], P[q][1]);
+      for (let q = 1; q < Math.min(P.length, Math.ceil(P.length * .50)); q++) g.lineTo(P[q][0], P[q][1]);
       g.stroke();
       g.restore();
 
-      /* 8) cam yansimalari */
-      g.beginPath(); g.ellipse(-r * .28, -r * .44, r * .22, r * .10, -.8, 0, 7);
-      g.fillStyle = 'rgba(255,255,255,.92)'; g.fill();
-      g.beginPath(); g.ellipse(-r * .06, -r * .60, r * .08, r * .04, -.55, 0, 7);
+      /* 9) kucuk cam yansimalari */
+      g.beginPath(); g.ellipse(-r * .30, -r * .46, r * .19, r * .085, -.8, 0, 7);
       g.fillStyle = 'rgba(255,255,255,.60)'; g.fill();
-      g.beginPath(); g.arc(r * .34, r * .34, r * .055, 0, 7);
-      g.fillStyle = 'rgba(255,255,255,.50)'; g.fill();
+      g.beginPath(); g.arc(r * .32, r * .34, r * .05, 0, 7);
+      g.fillStyle = 'rgba(255,255,255,.40)'; g.fill();
       return c;
     }
     function makeBg() {
