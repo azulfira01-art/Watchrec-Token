@@ -105,3 +105,13 @@ body{position:fixed;inset:0;width:100%}
   display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 0 10px rgba(0,210,255,.25)}
 .sndbtn:active{transform:scale(.94)}
 .sndbtn.off{border-color:#4a5d78;color:#5f7692;box-shadow:none;background:rgba(255,255,255,.04)}
+
+/* ---- Sıralama: neon puan rozeti (puanlar açık) ---- */
+.lb .sc{display:inline-flex;align-items:baseline;gap:4px;color:#ffd54a;font-weight:800;font-size:14px;
+  padding:2px 8px;border-radius:999px;background:rgba(255,213,74,.10);
+  border:1px solid rgba(255,213,74,.35);box-shadow:0 0 10px rgba(255,190,40,.18) inset,0 0 8px rgba(255,190,40,.12);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb .sc i{font-style:normal;font-size:9px;letter-spacing:.06em;color:rgba(255,213,74,.75);font-weight:700}
+.lb .nm{font-weight:600;color:#dff1ff}
+.lb .rk{color:#7fd0ff;font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width:360px){.lb{font-size:13px}.lb .sc{font-size:12px;padding:2px 6px}.lb .sc i{display:none}}

@@ -309,7 +309,7 @@ async function renderBoard() {
   refreshPT();
   try {
     await syncScore();
-    const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?select=tg_id,name,wrgp&order=wrgp.desc&limit=20`, { headers: SB_HEAD });
+    const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?select=tg_id,name,wrgp&order=wrgp.desc&limit=100`, { headers: SB_HEAD });
     if (!r.ok) throw new Error('http ' + r.status);
     const rows = await r.json();
     let myRank = 0;
@@ -323,10 +323,11 @@ async function renderBoard() {
     }
     if (seq !== boardSeq) return;
     const medal = ['🥇', '🥈', '🥉'];
-    /* Sıralamada yalnızca ilk 20 oyuncu ve isimleri görünür; puanlar gizlidir. */
-    const row = (rk, name, me) => `<div class="lb ${me ? 'me' : ''}"><span class="rk">${rk}</span><span class="nm">${esc(maskName(name))}${me ? ' ' + tl('you') : ''}</span></div>`;
-    let html = rows.length ? rows.map((p, i) => row(medal[i] || (i + 1), p.name || '—', String(p.tg_id) === String(USER_ID))).join('') : '<p class="muted">' + tl('board_empty') + '</p>';
-    if (myRank) html += '<div class="muted" style="text-align:center">…</div>' + row(myRank, getName(), true);
+    /* Sıralamada ilk 100 oyuncu görünür; isimlerin ilk 2 harfi açık, puanlar görünür. */
+    /* Satır: isim (ilk 2 harf + yıldız) ve puan aynı satırda, sağda neon puan rozeti */
+    const row = (rk, name, sc, me) => `<div class="lb ${me ? 'me' : ''}"><span class="rk">${rk}</span><span class="nm">${esc(maskName(name))}${me ? ' ' + tl('you') : ''}</span><span class="sc">${sc === null || sc === undefined ? '—' : fmt(sc)}<i>WRGP</i></span></div>`;
+    let html = rows.length ? rows.map((p, i) => row(medal[i] || (i + 1), p.name || '—', p.wrgp, String(p.tg_id) === String(USER_ID))).join('') : '<p class="muted">' + tl('board_empty') + '</p>';
+    if (myRank) html += '<div class="muted" style="text-align:center">…</div>' + row(myRank, getName(), S.wrgp, true);
     el.innerHTML = html + '<p class="muted" style="margin-top:10px">' + tl('board_note') + '</p>';
   } catch (_) {
     if (seq === boardSeq) el.innerHTML = '<p class="muted">' + tl('board_error') + '</p>';
